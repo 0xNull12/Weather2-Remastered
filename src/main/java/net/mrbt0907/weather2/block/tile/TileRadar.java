@@ -33,6 +33,7 @@ public class TileRadar extends TileEntity implements ITickable
 	public boolean showDirection = false;
 	public boolean showWindSpeed = false;
 	public boolean liveRadar = false;
+	public int radarMode = 0;
 	
 	//Render Variables
 	public float fadeRate = 0.05F;
@@ -111,7 +112,7 @@ public class TileRadar extends TileEntity implements ITickable
 		}
 	}
 	
-	@SideOnly(Side.CLIENT)
+		@SideOnly(Side.CLIENT)
 	public void tickClient()
 	{
 		if (world != null && world.getTotalWorldTime() % pingRate == 0)
@@ -156,14 +157,14 @@ public class TileRadar extends TileEntity implements ITickable
 					});
 				}
 			}
-			
+
 			pingLength = pingMaxLength;
 			renderAlpha = 1.0F;
 		}
 
 		if (pingLength == 0 && renderAlpha > 0.1F)
 			renderAlpha -= fadeRate;
-		
+
 		if (pingLength > 0)
 			pingLength--;
 	}
@@ -178,6 +179,7 @@ public class TileRadar extends TileEntity implements ITickable
     {
     	tag = super.writeToNBT(tag);
     	tag.setInteger("tier", tier);
+    	tag.setInteger("radarMode", radarMode);
         return tag;
     }
 
@@ -190,5 +192,6 @@ public class TileRadar extends TileEntity implements ITickable
         	fadeRate = tier == 0 ? 0.0035F : tier == 1 ? 0.001F : 0.0005F;
         }
         refresh();
+        radarMode = tag.getInteger("radarMode");
     }
 }

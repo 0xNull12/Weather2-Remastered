@@ -1,6 +1,7 @@
 package net.mrbt0907.weather2.network.packets;
 
 import net.minecraft.nbt.NBTTagCompound;
+import net.mrbt0907.weather2.weather.SeasonManager;
 
 public class PacketVanillaWeather extends PacketBase
 {
@@ -9,6 +10,7 @@ public class PacketVanillaWeather extends PacketBase
 		NBTTagCompound nbt = new NBTTagCompound();
 		nbt.setInteger("weatherID", weatherID);
 		nbt.setInteger("weatherRainTime", weatherRainTime);
+		nbt.setInteger("season", SeasonManager.getSeason());
 		send(0, nbt, dimension);
 	}
 }

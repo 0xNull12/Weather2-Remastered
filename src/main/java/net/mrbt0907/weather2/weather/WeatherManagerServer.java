@@ -76,7 +76,9 @@ public class WeatherManagerServer extends WeatherManager
 			WeatherObject system;
 			
 			//Get storm chance for today
-			if(world.getWorldTime() % 24000 == 1) stormChanceToday = Maths.random(ConfigStorm.storm_spawn_chance_min, ConfigStorm.storm_spawn_chance_max);
+			if(world.getWorldTime() % 24000 == 1) {
+				stormChanceToday = Maths.clamp(Math.round(Maths.random(ConfigStorm.storm_spawn_chance_min, ConfigStorm.storm_spawn_chance_max) * SeasonManager.getFrequencyFactor()), 0, 100);
+			}
 			List<FrontObject> fronts = new ArrayList<FrontObject>(this.fronts.values());
 			List<WeatherObject> systems = getWeatherObjects();
 			WeatherObject spawn = null;

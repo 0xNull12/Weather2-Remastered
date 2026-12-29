@@ -25,6 +25,7 @@ import net.mrbt0907.weather2.entity.EntityLightningEX;
 import net.mrbt0907.weather2.registry.SoundRegistry;
 import net.mrbt0907.weather2.util.Maths;
 import net.mrbt0907.weather2.util.Maths.Vec3;
+import net.mrbt0907.weather2.weather.SeasonManager;
 import net.mrbt0907.weather2.weather.WeatherManager;
 import net.mrbt0907.weather2.weather.storm.FrontObject;
 import net.mrbt0907.weather2.weather.storm.StormObject;
@@ -97,6 +98,9 @@ public class WeatherManagerClient extends WeatherManager
 			case 0:
 				weatherID = mainNBT.getInteger("weatherID");
 				weatherRainTime = mainNBT.getInteger("weatherRainTime");
+				if(mainNBT.hasKey("season")) {
+					SeasonManager.setClientSeason(mainNBT.getInteger("season"));
+				}
 				break;
 			case 1:
 			{
@@ -357,6 +361,7 @@ public class WeatherManagerClient extends WeatherManager
 		super.reset(fullReset);
 		effectedParticles.clear();
 		closestStormCached = null;
+		SeasonManager.resetClient();
 	}
 
 	/**Gets the target rain value based on the closest raining storm in range**/

@@ -17,6 +17,7 @@ import net.mrbt0907.weather2.config.ConfigMisc;
 import net.mrbt0907.weather2.config.EZConfigParser;
 import net.mrbt0907.weather2.entity.EntityMovingBlock;
 import net.mrbt0907.weather2.network.packets.PacketEZGUI;
+import net.mrbt0907.weather2.weather.SeasonManager;
 import net.mrbt0907.weather2.weather.WeatherManagerServer;
 
 public class ServerTickHandler
@@ -45,6 +46,9 @@ public class ServerTickHandler
 			if (world.getTotalWorldTime() % ConfigMisc.auto_save_interval == 0)
 				Weather2.writeOutData(false);
 		
+		if(world != null && world.getTotalWorldTime() % 20L == 0L) {
+			SeasonManager.tick(world);
+		}
 		World worlds[] = DimensionManager.getWorlds();
 		World dim;
 		List<Integer> removedManagers = new ArrayList<Integer>();
@@ -147,6 +151,7 @@ public class ServerTickHandler
 			ServerTickHandler.removeWeatherSystem((int) set[i]);
 
 		EntityMovingBlock.resetEntities();
+		SeasonManager.reset();
 		//should never happen
 		if (ServerTickHandler.dimensionSystems.size() > 0)
 		{

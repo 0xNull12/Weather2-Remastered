@@ -5,7 +5,9 @@ import java.util.Calendar;
 import CoroUtil.util.CoroUtilCompatibility;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import net.minecraft.world.biome.Biome;
 import net.minecraftforge.fml.client.FMLClientHandler;
+import net.mrbt0907.weather2.weather.SeasonManager;
 
 public class WeatherUtil {
 
@@ -56,23 +58,33 @@ public class WeatherUtil {
 	{
 		return 1031.0F - (51.0F * getTemperature(world, pos) * 0.5F);
 	}
-	
+
 	public static float getTemperature(World world, BlockPos pos)
+	{
+		Biome biome = world.getBiome(pos);
+		return getBaseTemperature(world, biome, pos) + SeasonManager.getTemperatureOffset(world, biome);
+	}
+	
+	public static float getBaseTemperature(World world, BlockPos pos)
+	{
+		return getBaseTemperature(world, world.getBiome(pos), pos);
+	}
+
+	private static float getBaseTemperature(World world, Biome biome, BlockPos pos) 
 	{
 		float temp = CoroUtilCompatibility.getAdjustedTemperature(world, world.getBiome(pos), pos);
 		float time_bonus = 0.0F;
 		float[] time_table = {0.18F, 0.16F, 0.14F, 0.12F, 0.09F, 0.07F, 0.05F, 0.02F, 0.0F, 0.01F, 0.015F, 0.2F, 0.3F, 0.5F, 0.75F, 0.9F, 0.12F, 0.14F, 0.16F, 0.175F, 0.2F, 0.215F, 0.2F, 0.19F};
 		long time = world.getWorldTime() % 24000L;
-		
 		time_bonus = (time_table[(int)(time * 0.0001)]);
 		return temp - time_bonus;
-		
 	}
 	
 	public static float getHumidity(World world, BlockPos pos)
 	{
-		float a = getTemperature(world, pos);
-		float b = CoroUtilCompatibility.getAdjustedTemperature(world, world.getBiome(pos), pos);
+		Biome biome = world.getBiome(pos);
+		float a = getBaseTemperature(world, biome, pos);
+		float b = CoroUtilCompatibility.getAdjustedTemperature(world, biome, pos);
 		return Math.max((a / b) - Maths.clamp(a - 1.0F, 0.0F, 1.0F), 0.0F);
 	}
 }

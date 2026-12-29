@@ -46,6 +46,7 @@ import net.mrbt0907.weather2.util.Maths.Vec3;
 import net.mrbt0907.weather2.util.WeatherUtil;
 import net.mrbt0907.weather2.util.WeatherUtilBlock;
 import net.mrbt0907.weather2.util.WeatherUtilEntity;
+import net.mrbt0907.weather2.weather.SeasonManager;
 import net.mrbt0907.weather2.weather.WindManager;
 
 public class StormObject extends WeatherObject implements IWeatherRain, IWeatherLayered
@@ -579,7 +580,7 @@ public class StormObject extends WeatherObject implements IWeatherRain, IWeather
 			if (biome != null)
 			{
 				hasOcean = biome.biomeName.toLowerCase().contains("ocean");
-				float biomeTempAdj = getTemperatureMCToWeatherSys(CoroUtilCompatibility.getAdjustedTemperature(manager.getWorld(), biome, new BlockPos(MathHelper.floor(pos.posX), 64, MathHelper.floor(pos.posZ))));
+				float biomeTempAdj = getTemperatureMCToWeatherSys(CoroUtilCompatibility.getAdjustedTemperature(manager.getWorld(), biome, new BlockPos(MathHelper.floor(pos.posX), 64, MathHelper.floor(pos.posZ)))) + SeasonManager.getTemperatureOffset(world, biome);
 				if (temperature > biomeTempAdj)
 					temperature -= tempAdjustRate; 
 				else if (temperature < biomeTempAdj)
@@ -663,7 +664,7 @@ public class StormObject extends WeatherObject implements IWeatherRain, IWeather
 							aimStormAtPlayer(null);
 						}
 						
-						if (shouldConvert && !ConfigStorm.disable_cyclones && (stage < WeatherEnum.Stage.SEVERE.getStage() && hasOcean || ConfigStorm.disable_tornados))
+						if (shouldConvert && !ConfigStorm.disable_cyclones && SeasonManager.allowCycloneConversion() && (stage < WeatherEnum.Stage.SEVERE.getStage() && hasOcean || ConfigStorm.disable_tornados))
 						{
 							Weather2.debug("Storm " + getUUID().toString() + " was converted into a tropical cyclone");
 							lightning = Maths.random(0.01F, 0.30F);
@@ -755,18 +756,21 @@ public class StormObject extends WeatherObject implements IWeatherRain, IWeather
 	{
 		shouldBuildHumidity = true;
 		sizeRate = Maths.random(0.75F, 1.35F);
-		isViolent = Maths.chance(ConfigStorm.chance_for_violent_storm * 0.01D * 0.25D);
+		isViolent = Maths.chance(ConfigStorm.chance_for_violent_storm * 0.01D * 0.25D * SeasonManager.getViolentFactor());
 		stageMax = Math.max(rollDiceOnMaxIntensity(), WeatherEnum.Stage.TORNADO.getStage());
 		intensityRate = Maths.random(ConfigStorm.storm_lifespan_min <= 0.0D ? 0.003F : (float)ConfigStorm.storm_lifespan_min, ConfigStorm.storm_lifespan_max <= 0.0D ? 0.06F : (float)ConfigStorm.storm_lifespan_max);
 
 		Biome biome = world.getBiome(new BlockPos(MathHelper.floor(pos.posX), 0, MathHelper.floor(pos.posZ)));
 		if (shouldConvert)
-			stormType = biome != null && biome.biomeName.toLowerCase().contains("ocean") ? StormType.WATER.ordinal() : StormType.LAND.ordinal();
-		
+		{
+			boolean ocean = biome != null && biome.biomeName.toLowerCase().contains("ocean");
+			stormType = ocean && SeasonManager.allowCycloneConversion() ? StormType.WATER.ordinal() : StormType.LAND.ordinal();
+		}
+
 		if (isViolent)
 		{
 			sizeRate += Maths.random(0.25F, 1.65F);
-			
+
 			if (stageMax < 9)
 				stageMax += 1;
 		}
@@ -793,20 +797,20 @@ public class StormObject extends WeatherObject implements IWeatherRain, IWeather
 		if (sizeRate < 0.0F)
 			sizeRate = (float) Maths.random(ConfigStorm.min_size_growth, ConfigStorm.max_size_growth);
 		
-		if (isViolent || Maths.chance(ConfigStorm.chance_for_violent_storm / 100.0D))
+		if (isViolent || Maths.chance(ConfigStorm.chance_for_violent_storm * 0.01D * SeasonManager.getViolentFactor()))
 		{
 			isViolent = true;
 			sizeRate += Maths.random(ConfigStorm.min_violent_size_growth, ConfigStorm.max_violent_size_growth);
 			if (stageMax < Stage.TORNADO.getStage() + 4)
 				stageMax += 1;
 		}
-		
+
 		while(Maths.chance(ConfigStorm.chance_for_storm_revival * 0.01D) && revives < ConfigStorm.max_storm_revives)
 			revives++;
 		
-		if (Maths.chance(ConfigStorm.chance_for_hail * 0.01D))
+		if (Maths.chance(ConfigStorm.chance_for_hail * 0.01D * SeasonManager.getHailFactor()))
 			hailRate = (float) Maths.random(ConfigStorm.hail_max_buildup_rate);
-		
+
 		if (stageMax > Stage.SEVERE.getStage())
 		{
 			intensityRate = Maths.random(ConfigStorm.storm_lifespan_min <= 0.0D ? 0.003F : (float)ConfigStorm.storm_lifespan_min, ConfigStorm.storm_lifespan_max <= 0.0D ? 0.06F : (float)ConfigStorm.storm_lifespan_max);
@@ -820,10 +824,12 @@ public class StormObject extends WeatherObject implements IWeatherRain, IWeather
 
 	public int rollDiceOnMaxIntensity()
 	{
-		if (!Maths.chance(ConfigStorm.chance_for_thunderstorm * 0.01D)) return Stage.RAIN.getStage();
-		else if (!Maths.chance(ConfigStorm.chance_for_supercell * 0.01D)) return Stage.THUNDER.getStage();
-		 
-			
+		float development = SeasonManager.getDevelopmentFactor();
+		if(!Maths.chance(ConfigStorm.chance_for_thunderstorm * 0.01D * development)) {
+			return Stage.RAIN.getStage();
+		} else if(!Maths.chance(ConfigStorm.chance_for_supercell * 0.01D * development)) {
+			return Stage.THUNDER.getStage();
+		}
 		ConfigList list = new ConfigList();
 		if (stormType == StormType.LAND.ordinal())
 		{
@@ -835,16 +841,15 @@ public class StormObject extends WeatherObject implements IWeatherRain, IWeather
 			if (!ConfigStorm.disable_cyclones)
 				list = WeatherAPI.getHurricaneStageList();
 		}
-		
+		float stages = SeasonManager.getStageFactor();
 		for (Entry<String, Object[]> entry : list.toMap().entrySet())
 		{
 			String key = entry.getKey();
-			
-			if (entry.getValue().length > 0)
+
+			if(entry.getValue().length > 0)
 			{
 				double value = entry.getValue()[0] instanceof String && ((String)entry.getValue()[0]).matches("^[\\d\\.]+$") ? Double.parseDouble((String)entry.getValue()[0]) : entry.getValue()[0] instanceof Double ? (double) entry.getValue()[0] : 0.0D; 
-				boolean chance = Maths.chance(value * 0.01D);
-				if (key.matches("^\\d+$") && chance)
+				if(key.matches("^\\d+$") && Maths.chance(value * 0.01D * stages))
 					return Integer.parseInt(key) + 4;
 			}
 		}
